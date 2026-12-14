@@ -1,0 +1,17 @@
+{
+  "type": "normal",
+  "fileName": "profile-agentic-3d.svg",
+  "backgroundColor": "#141210",
+  "foregroundColor": "#f5efe2",
+  "strongColor": "#eab308",
+  "weakColor": "#8c857b",
+  "radarColor": "#d49a6a",
+  "growingAnimation": true,
+  "contribColors": [
+    "#24201c",
+    "#4d3c27",
+    "#8c6b32",
+    "#d49a6a",
+    "#eab308"
+  ]
+}

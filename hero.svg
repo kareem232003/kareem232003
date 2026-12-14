@@ -1,0 +1,430 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="320" viewBox="0 0 900 320" role="img" aria-labelledby="title desc">
+  <title id="title">AI Chess Engine — Philidor's Legacy</title>
+  <desc id="desc">Animated chess board and Monte Carlo tree search visualization playing Philidor's Legacy four-move smothered mate with live evaluation bar and principal variation pruning.</desc>
+  <style>
+    .coord { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 8.5px; font-weight: 600; }
+    .eval-num { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
+    .chip-txt { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; font-weight: 700; }
+    .tree-pv { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; font-weight: 700; }
+    .tree-sub { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; font-weight: 600; }
+    .caption { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; letter-spacing: 0.9px; }
+    #static-view { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      #animated-view { display: none; }
+      #static-view { display: inline; }
+    }
+  </style>
+
+  <defs>
+    <clipPath id="board-frame-clip">
+      <rect width="900" height="320" rx="14"/>
+    </clipPath>
+    <clipPath id="eval-clip">
+      <rect x="314" y="24" width="12" height="272" rx="4"/>
+    </clipPath>
+    <radialGradient id="walnut-ambient" cx="55%" cy="45%" r="68%">
+      <stop offset="0%" stop-color="#1d1a16"/>
+      <stop offset="70%" stop-color="#141210"/>
+      <stop offset="100%" stop-color="#100e0c"/>
+    </radialGradient>
+    <filter id="piece-shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#070605" flood-opacity="0.7"/>
+    </filter>
+
+    <g id="K_w" filter="url(#piece-shadow)">
+      <path d="M 17 5 V 9 M 15 7 H 19" stroke="#181512" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M 11 14 C 11 10.5, 14 9, 17 9 C 20 9, 23 10.5, 23 14 L 21.5 23.5 H 12.5 Z" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="9.5" y="23.5" width="15" height="3.2" rx="1.4" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="8" y="26.7" width="18" height="2.8" rx="1.4" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 13 18.5 H 21" stroke="#181512" stroke-width="0.9" opacity="0.65"/>
+    </g>
+
+    <g id="Q_w" filter="url(#piece-shadow)">
+      <path d="M 8 11 L 11.5 23.5 H 22.5 L 26 11 L 21.5 16.5 L 17 9.5 L 12.5 16.5 Z" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="8" cy="10" r="1.4" fill="#f5efe2"/>
+      <circle cx="17" cy="8" r="1.5" fill="#f5efe2"/>
+      <circle cx="26" cy="10" r="1.4" fill="#f5efe2"/>
+      <rect x="9.5" y="23.5" width="15" height="3.2" rx="1.4" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="8" y="26.7" width="18" height="2.8" rx="1.4" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+
+    <g id="R_w" filter="url(#piece-shadow)">
+      <path d="M 10 9 H 13 V 12 H 15.5 V 9 H 18.5 V 12 H 21 V 9 H 24 V 14.5 L 22 16 V 23.5 H 12 V 16 L 10 14.5 Z" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="9.5" y="23.5" width="15" height="3.2" rx="1.4" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="8" y="26.7" width="18" height="2.8" rx="1.4" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+
+    <g id="N_w" filter="url(#piece-shadow)">
+      <path d="M 11.5 23.5 C 11.5 19, 13.5 16.5, 16 14.5 L 12 15.8 C 10.2 16.2, 9 14.8, 9.5 13 L 13.5 9.2 L 14.5 6.8 L 17 8.4 C 21.2 8.4, 24.2 12.2, 23.5 19.2 L 22.8 23.5 Z" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="13.5" cy="11.5" r="0.9" fill="#181512"/>
+      <rect x="9.5" y="23.5" width="15" height="3.2" rx="1.4" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="8" y="26.7" width="18" height="2.8" rx="1.4" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+
+    <g id="P_w" filter="url(#piece-shadow)">
+      <circle cx="17" cy="12" r="3.8" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 14.2 15.6 C 14.2 19, 12.5 22, 11.5 23.5 H 22.5 C 21.5 22, 19.8 19, 19.8 15.6 Z" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="9.5" y="24" width="15" height="4.5" rx="1.8" fill="#f5efe2" stroke="#181512" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+
+    <g id="K_b" filter="url(#piece-shadow)">
+      <path d="M 17 5 V 9 M 15 7 H 19" stroke="#d49a6a" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M 11 14 C 11 10.5, 14 9, 17 9 C 20 9, 23 10.5, 23 14 L 21.5 23.5 H 12.5 Z" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="9.5" y="23.5" width="15" height="3.2" rx="1.4" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="8" y="26.7" width="18" height="2.8" rx="1.4" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 13 18.5 H 21" stroke="#d49a6a" stroke-width="0.9" opacity="0.65"/>
+    </g>
+
+    <g id="Q_b" filter="url(#piece-shadow)">
+      <path d="M 8 11 L 11.5 23.5 H 22.5 L 26 11 L 21.5 16.5 L 17 9.5 L 12.5 16.5 Z" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="8" cy="10" r="1.4" fill="#d49a6a"/>
+      <circle cx="17" cy="8" r="1.5" fill="#d49a6a"/>
+      <circle cx="26" cy="10" r="1.4" fill="#d49a6a"/>
+      <rect x="9.5" y="23.5" width="15" height="3.2" rx="1.4" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="8" y="26.7" width="18" height="2.8" rx="1.4" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+
+    <g id="R_b" filter="url(#piece-shadow)">
+      <path d="M 10 9 H 13 V 12 H 15.5 V 9 H 18.5 V 12 H 21 V 9 H 24 V 14.5 L 22 16 V 23.5 H 12 V 16 L 10 14.5 Z" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="9.5" y="23.5" width="15" height="3.2" rx="1.4" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="8" y="26.7" width="18" height="2.8" rx="1.4" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+
+    <g id="N_b" filter="url(#piece-shadow)">
+      <path d="M 11.5 23.5 C 11.5 19, 13.5 16.5, 16 14.5 L 12 15.8 C 10.2 16.2, 9 14.8, 9.5 13 L 13.5 9.2 L 14.5 6.8 L 17 8.4 C 21.2 8.4, 24.2 12.2, 23.5 19.2 L 22.8 23.5 Z" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="13.5" cy="11.5" r="0.9" fill="#d49a6a"/>
+      <rect x="9.5" y="23.5" width="15" height="3.2" rx="1.4" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="8" y="26.7" width="18" height="2.8" rx="1.4" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+
+    <g id="P_b" filter="url(#piece-shadow)">
+      <circle cx="17" cy="12" r="3.8" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 14.2 15.6 C 14.2 19, 12.5 22, 11.5 23.5 H 22.5 C 21.5 22, 19.8 19, 19.8 15.6 Z" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="9.5" y="24" width="15" height="4.5" rx="1.8" fill="#1b1815" stroke="#d49a6a" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+  </defs>
+
+  <g clip-path="url(#board-frame-clip)">
+    <!-- Canvas -->
+    <rect width="900" height="320" fill="url(#walnut-ambient)"/>
+    <rect x="0.75" y="0.75" width="898.5" height="318.5" rx="13.5" fill="none" stroke="#2d2823" stroke-width="1.2"/>
+
+    <!-- 8x8 Chessboard (28..300, 24..296) -->
+    <g>
+      <rect x="28" y="24" width="34" height="34" fill="#3e362d"/><rect x="62" y="24" width="34" height="34" fill="#26211c"/><rect x="96" y="24" width="34" height="34" fill="#3e362d"/><rect x="130" y="24" width="34" height="34" fill="#26211c"/><rect x="164" y="24" width="34" height="34" fill="#3e362d"/><rect x="198" y="24" width="34" height="34" fill="#26211c"/><rect x="232" y="24" width="34" height="34" fill="#3e362d"/><rect x="266" y="24" width="34" height="34" fill="#26211c"/><rect x="28" y="58" width="34" height="34" fill="#26211c"/><rect x="62" y="58" width="34" height="34" fill="#3e362d"/><rect x="96" y="58" width="34" height="34" fill="#26211c"/><rect x="130" y="58" width="34" height="34" fill="#3e362d"/><rect x="164" y="58" width="34" height="34" fill="#26211c"/><rect x="198" y="58" width="34" height="34" fill="#3e362d"/><rect x="232" y="58" width="34" height="34" fill="#26211c"/><rect x="266" y="58" width="34" height="34" fill="#3e362d"/><rect x="28" y="92" width="34" height="34" fill="#3e362d"/><rect x="62" y="92" width="34" height="34" fill="#26211c"/><rect x="96" y="92" width="34" height="34" fill="#3e362d"/><rect x="130" y="92" width="34" height="34" fill="#26211c"/><rect x="164" y="92" width="34" height="34" fill="#3e362d"/><rect x="198" y="92" width="34" height="34" fill="#26211c"/><rect x="232" y="92" width="34" height="34" fill="#3e362d"/><rect x="266" y="92" width="34" height="34" fill="#26211c"/><rect x="28" y="126" width="34" height="34" fill="#26211c"/><rect x="62" y="126" width="34" height="34" fill="#3e362d"/><rect x="96" y="126" width="34" height="34" fill="#26211c"/><rect x="130" y="126" width="34" height="34" fill="#3e362d"/><rect x="164" y="126" width="34" height="34" fill="#26211c"/><rect x="198" y="126" width="34" height="34" fill="#3e362d"/><rect x="232" y="126" width="34" height="34" fill="#26211c"/><rect x="266" y="126" width="34" height="34" fill="#3e362d"/><rect x="28" y="160" width="34" height="34" fill="#3e362d"/><rect x="62" y="160" width="34" height="34" fill="#26211c"/><rect x="96" y="160" width="34" height="34" fill="#3e362d"/><rect x="130" y="160" width="34" height="34" fill="#26211c"/><rect x="164" y="160" width="34" height="34" fill="#3e362d"/><rect x="198" y="160" width="34" height="34" fill="#26211c"/><rect x="232" y="160" width="34" height="34" fill="#3e362d"/><rect x="266" y="160" width="34" height="34" fill="#26211c"/><rect x="28" y="194" width="34" height="34" fill="#26211c"/><rect x="62" y="194" width="34" height="34" fill="#3e362d"/><rect x="96" y="194" width="34" height="34" fill="#26211c"/><rect x="130" y="194" width="34" height="34" fill="#3e362d"/><rect x="164" y="194" width="34" height="34" fill="#26211c"/><rect x="198" y="194" width="34" height="34" fill="#3e362d"/><rect x="232" y="194" width="34" height="34" fill="#26211c"/><rect x="266" y="194" width="34" height="34" fill="#3e362d"/><rect x="28" y="228" width="34" height="34" fill="#3e362d"/><rect x="62" y="228" width="34" height="34" fill="#26211c"/><rect x="96" y="228" width="34" height="34" fill="#3e362d"/><rect x="130" y="228" width="34" height="34" fill="#26211c"/><rect x="164" y="228" width="34" height="34" fill="#3e362d"/><rect x="198" y="228" width="34" height="34" fill="#26211c"/><rect x="232" y="228" width="34" height="34" fill="#3e362d"/><rect x="266" y="228" width="34" height="34" fill="#26211c"/><rect x="28" y="262" width="34" height="34" fill="#26211c"/><rect x="62" y="262" width="34" height="34" fill="#3e362d"/><rect x="96" y="262" width="34" height="34" fill="#26211c"/><rect x="130" y="262" width="34" height="34" fill="#3e362d"/><rect x="164" y="262" width="34" height="34" fill="#26211c"/><rect x="198" y="262" width="34" height="34" fill="#3e362d"/><rect x="232" y="262" width="34" height="34" fill="#26211c"/><rect x="266" y="262" width="34" height="34" fill="#3e362d"/>
+    </g>
+    <rect x="28" y="24" width="272" height="272" fill="none" stroke="#473f36" stroke-width="1.2"/>
+    <g>
+      <text x="45.0" y="308" class="coord" fill="#70685e" text-anchor="middle">a</text><text x="79.0" y="308" class="coord" fill="#70685e" text-anchor="middle">b</text><text x="113.0" y="308" class="coord" fill="#70685e" text-anchor="middle">c</text><text x="147.0" y="308" class="coord" fill="#70685e" text-anchor="middle">d</text><text x="181.0" y="308" class="coord" fill="#70685e" text-anchor="middle">e</text><text x="215.0" y="308" class="coord" fill="#70685e" text-anchor="middle">f</text><text x="249.0" y="308" class="coord" fill="#70685e" text-anchor="middle">g</text><text x="283.0" y="308" class="coord" fill="#70685e" text-anchor="middle">h</text><text x="20" y="44.0" class="coord" fill="#70685e" text-anchor="end">8</text><text x="20" y="78.0" class="coord" fill="#70685e" text-anchor="end">7</text><text x="20" y="112.0" class="coord" fill="#70685e" text-anchor="end">6</text><text x="20" y="146.0" class="coord" fill="#70685e" text-anchor="end">5</text><text x="20" y="180.0" class="coord" fill="#70685e" text-anchor="end">4</text><text x="20" y="214.0" class="coord" fill="#70685e" text-anchor="end">3</text><text x="20" y="248.0" class="coord" fill="#70685e" text-anchor="end">2</text><text x="20" y="282.0" class="coord" fill="#70685e" text-anchor="end">1</text>
+    </g>
+
+    <!-- Eval Bar Track -->
+    <rect x="314" y="24" width="12" height="272" rx="4" fill="#24201c" stroke="#352f29" stroke-width="0.8"/>
+
+    <!-- Search Panel Dividers -->
+    <line x1="352" y1="68" x2="872" y2="68" stroke="#28231e" stroke-width="1"/>
+    <line x1="352" y1="270" x2="872" y2="270" stroke="#28231e" stroke-width="1"/>
+    <text x="352" y="291" class="caption" fill="#8c857b">MCTS &#183; DEPTH 22 &#183; PRINCIPAL VARIATION</text>
+    <text x="872" y="291" class="caption" fill="#6e675e" text-anchor="end">PHILIDOR'S LEGACY</text>
+
+    <!-- ==================== ANIMATED GAME & MCTS ==================== -->
+    <g id="animated-view">
+      <!-- Square Highlights & Checks -->
+      <rect x="232" y="126" width="34" height="34" fill="#eab308" opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.13937;0.14062;0.33750;0.34688;1.00000" values="0;0;0.26;0.26;0;0"/>
+</rect>
+      <rect x="198" y="58" width="34" height="34" fill="#eab308" opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.13937;0.14062;0.33750;0.34688;1.00000" values="0;0;0.26;0.26;0;0"/>
+</rect>
+      <rect x="266" y="92" width="34" height="34" fill="#eab308" opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.36438;0.36562;0.57500;0.58437;1.00000" values="0;0;0.26;0.26;0;0"/>
+</rect>
+      <rect x="232" y="24" width="34" height="34" fill="#eab308" opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.60188;0.60313;0.79688;0.80625;1.00000" values="0;0;0.26;0.26;0;0"/>
+</rect>
+      <rect x="198" y="58" width="34" height="34" fill="#eab308" opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.82375;0.82500;0.93437;0.94375;1.00000" values="0;0;0.26;0.26;0;0"/>
+</rect>
+      <rect x="266" y="92" width="34" height="34" fill="#eab308" opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.82375;0.82500;0.93437;0.94375;1.00000" values="0;0;0.26;0.26;0;0"/>
+</rect>
+      
+      <rect x="232" y="24" width="34" height="34" fill="#dc2626" opacity="0">
+        <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.14062;0.14563;0.23438;0.36562;0.37062;0.45937;1.00000" values="0;0;0.34;0;0;0.42;0;0"/>
+      </rect>
+      <rect x="266" y="24" width="34" height="34" fill="#dc2626" opacity="0">
+        <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.60313;0.60813;0.69688;0.82500;0.83125;0.93437;0.96250;1.00000" values="0;0;0.36;0;0;0.48;0.48;0;0"/>
+      </rect>
+      <line x1="249.0" y1="143.0" x2="215.0" y2="75.0" stroke="#eab308" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.05625;0.07187;0.11250;0.12000;1.00000" values="0;0;0.75;0.75;0;0"/>
+</line>
+      <line x1="215.0" y1="75.0" x2="283.0" y2="109.0" stroke="#eab308" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.28125;0.29688;0.33750;0.34500;1.00000" values="0;0;0.75;0.75;0;0"/>
+</line>
+      <line x1="79.0" y1="211.0" x2="249.0" y2="41.0" stroke="#eab308" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.51250;0.52812;0.57500;0.58250;1.00000" values="0;0;0.75;0.75;0;0"/>
+</line>
+      <line x1="283.0" y1="109.0" x2="215.0" y2="75.0" stroke="#eab308" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.74062;0.75625;0.79688;0.80437;1.00000" values="0;0;0.75;0.75;0;0"/>
+</line>
+
+      <!-- Eval Bar White Fill -->
+      <g clip-path="url(#eval-clip)">
+        <rect x="314" width="12" fill="#f5efe2">
+          <animate attributeName="y" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.11250;0.14062;0.33750;0.36562;0.57500;0.60313;0.79688;0.82500;0.93437;0.97625;1.00000" values="144;144;95;95;57;57;35;35;24;24;144;144"/>
+          <animate attributeName="height" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.11250;0.14062;0.33750;0.36562;0.57500;0.60313;0.79688;0.82500;0.93437;0.97625;1.00000" values="152;152;201;201;239;239;261;261;272;272;152;152"/>
+        </rect>
+      </g>
+
+      <!-- Static White Pieces -->
+      <g>
+        <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.93437;0.96250;0.97875;0.99500;1.00000" values="1;1;0;0;1;1"/>
+        <use href="#K_w" x="232" y="262"/>
+        <use href="#R_w" x="164" y="262"/>
+        <use href="#P_w" x="198" y="228"/>
+        <use href="#P_w" x="232" y="228"/>
+        <use href="#P_w" x="266" y="228"/>
+      </g>
+
+      <!-- Static Black Pieces -->
+      <g>
+        <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.93437;0.96250;0.97875;0.99500;1.00000" values="1;1;0;0;1;1"/>
+        <use href="#Q_b" x="130" y="160"/>
+        <use href="#P_b" x="28" y="58"/>
+        <use href="#P_b" x="62" y="58"/>
+        <use href="#P_b" x="232" y="58"/>
+        <use href="#P_b" x="266" y="58"/>
+      </g>
+
+      <!-- Captured Black Pf7 (captured at ply 1) -->
+      <use href="#P_b" x="198" y="58">
+        <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.13687;0.14062;0.97625;0.99500;1.00000" values="1;1;0;0;1;1"/>
+      </use>
+
+      <!-- Moving Black King -->
+      <g>
+        <animateTransform attributeName="transform" type="translate" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.20938;0.23438;0.43438;0.45937;0.96250;0.97625;1.00000" values="266 24;266 24;232 24;232 24;266 24;266 24;266 24;266 24"/>
+        <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.93437;0.96250;0.97875;0.99500;1.00000" values="1;1;0;0;1;1"/>
+        <use href="#K_b"/>
+      </g>
+
+      <!-- Moving Black Rook -->
+      <g>
+        <animateTransform attributeName="transform" type="translate" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.67188;0.69688;0.96250;0.97625;1.00000" values="96 24;96 24;232 24;232 24;96 24;96 24"/>
+        <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.93437;0.96250;0.97875;0.99500;1.00000" values="1;1;0;0;1;1"/>
+        <use href="#R_b"/>
+      </g>
+
+      <!-- Moving White Queen (captured on g8 at ply 6) -->
+      <g>
+        <animateTransform attributeName="transform" type="translate" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.57500;0.60313;0.96250;0.97625;1.00000" values="62 194;62 194;232 24;232 24;62 194;62 194"/>
+        <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.69312;0.69688;0.97625;0.99500;1.00000" values="1;1;0;0;1;1"/>
+        <use href="#Q_w"/>
+      </g>
+
+      <!-- Moving White Knight (delivers Nxf7+, Nh6++, Nf7#) -->
+      <g>
+        <animateTransform attributeName="transform" type="translate" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.11250;0.14062;0.33750;0.36562;0.79688;0.82500;0.96250;0.97625;1.00000" values="232 126;232 126;198 58;198 58;266 92;266 92;198 58;198 58;232 126;232 126"/>
+        <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.93437;0.96250;0.97875;0.99500;1.00000" values="1;1;0;0;1;1"/>
+        <use href="#N_w"/>
+      </g>
+
+      <!-- !! Brilliant Move Badge -->
+      
+      <g transform="translate(263, 27)" opacity="0">
+        <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.60313;0.60938;0.68125;0.69688;1.00000" values="0;0;1;1;0;0"/>
+        <circle r="7.5" fill="#eab308" stroke="#141210" stroke-width="1.2"/>
+        <text x="0" y="3.2" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="9.5" font-weight="800" fill="#141210" text-anchor="middle">!!</text>
+      </g>
+
+      <!-- Engine Eval Readout & Algebraic Move Chips -->
+      <text x="352" y="48" class="eval-num" fill="#f5efe2" opacity="1">+0.8
+  <animate attributeName="opacity" dur="16.0s" calcMode="discrete" repeatCount="indefinite" keyTimes="0.00000;0.14062;0.97625;1.00000" values="1;0;1;1"/>
+</text>
+      <text x="352" y="48" class="eval-num" fill="#f5efe2" opacity="0">+4.2
+  <animate attributeName="opacity" dur="16.0s" calcMode="discrete" repeatCount="indefinite" keyTimes="0.00000;0.14062;0.36562;1.00000" values="0;1;0;0"/>
+</text>
+      <text x="352" y="48" class="eval-num" fill="#eab308" opacity="0">M2
+  <animate attributeName="opacity" dur="16.0s" calcMode="discrete" repeatCount="indefinite" keyTimes="0.00000;0.36562;0.60313;1.00000" values="0;1;0;0"/>
+</text>
+      <text x="352" y="48" class="eval-num" fill="#eab308" opacity="0">M1
+  <animate attributeName="opacity" dur="16.0s" calcMode="discrete" repeatCount="indefinite" keyTimes="0.00000;0.60313;0.82500;1.00000" values="0;1;0;0"/>
+</text>
+      <text x="352" y="48" class="eval-num" fill="#eab308" opacity="0">1&#8211;0
+  <animate attributeName="opacity" dur="16.0s" calcMode="discrete" repeatCount="indefinite" keyTimes="0.00000;0.82500;0.97625;1.00000" values="0;1;0;0"/>
+</text>
+      <g>
+  <rect x="526" y="28" width="78" height="24" rx="5" fill="#1e1a16" stroke="#302a24" stroke-width="1"/>
+  <rect x="526" y="28" width="78" height="24" rx="5" fill="#eab308" fill-opacity="0.14" stroke="#eab308" stroke-width="1.2" opacity="0">
+    <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.13750;0.14062;0.93437;0.96250;1.00000" values="0;0;1;1;0;0"/>
+  </rect>
+  <text x="565.0" y="44" class="chip-txt" fill="#8c857b" text-anchor="middle">1. Nxf7+
+    <animate attributeName="fill" dur="16.0s" calcMode="discrete" repeatCount="indefinite" keyTimes="0.00000;0.14062;0.96250;1.00000" values="#8c857b;#f5efe2;#8c857b;#8c857b"/>
+  </text>
+</g><g>
+  <rect x="612" y="28" width="82" height="24" rx="5" fill="#1e1a16" stroke="#302a24" stroke-width="1"/>
+  <rect x="612" y="28" width="82" height="24" rx="5" fill="#eab308" fill-opacity="0.14" stroke="#eab308" stroke-width="1.2" opacity="0">
+    <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.36250;0.36562;0.93437;0.96250;1.00000" values="0;0;1;1;0;0"/>
+  </rect>
+  <text x="653.0" y="44" class="chip-txt" fill="#8c857b" text-anchor="middle">2. Nh6++
+    <animate attributeName="fill" dur="16.0s" calcMode="discrete" repeatCount="indefinite" keyTimes="0.00000;0.36562;0.96250;1.00000" values="#8c857b;#f5efe2;#8c857b;#8c857b"/>
+  </text>
+</g><g>
+  <rect x="702" y="28" width="88" height="24" rx="5" fill="#1e1a16" stroke="#302a24" stroke-width="1"/>
+  <rect x="702" y="28" width="88" height="24" rx="5" fill="#eab308" fill-opacity="0.14" stroke="#eab308" stroke-width="1.2" opacity="0">
+    <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.60000;0.60313;0.93437;0.96250;1.00000" values="0;0;1;1;0;0"/>
+  </rect>
+  <text x="746.0" y="44" class="chip-txt" fill="#8c857b" text-anchor="middle">3. Qg8+!!
+    <animate attributeName="fill" dur="16.0s" calcMode="discrete" repeatCount="indefinite" keyTimes="0.00000;0.60313;0.96250;1.00000" values="#8c857b;#f5efe2;#8c857b;#8c857b"/>
+  </text>
+</g><g>
+  <rect x="798" y="28" width="74" height="24" rx="5" fill="#1e1a16" stroke="#302a24" stroke-width="1"/>
+  <rect x="798" y="28" width="74" height="24" rx="5" fill="#eab308" fill-opacity="0.14" stroke="#eab308" stroke-width="1.2" opacity="0">
+    <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.82187;0.82500;0.93437;0.96250;1.00000" values="0;0;1;1;0;0"/>
+  </rect>
+  <text x="835.0" y="44" class="chip-txt" fill="#8c857b" text-anchor="middle">4. Nf7#
+    <animate attributeName="fill" dur="16.0s" calcMode="discrete" repeatCount="indefinite" keyTimes="0.00000;0.82500;0.96250;1.00000" values="#8c857b;#f5efe2;#8c857b;#8c857b"/>
+  </text>
+</g>
+
+      <!-- MCTS Search Tree -->
+      <g stroke="#26211c" stroke-width="1.1" fill="none">
+        <path d="M 376 170 L 846 170" stroke-dasharray="3 4"/>
+        <path d="M 376 170 C 435 170, 435 108, 494 108"/>
+        <path d="M 376 170 C 435 170, 435 232, 494 232"/>
+        <path d="M 494 170 C 555 170, 555 114, 616 114"/>
+        <path d="M 494 170 C 555 170, 555 226, 616 226"/>
+        <path d="M 616 170 C 677 170, 677 118, 738 118"/>
+        <path d="M 616 170 C 677 170, 677 222, 738 222"/>
+      </g>
+      <g fill="#26211c" stroke="#3a332b" stroke-width="1">
+        <circle cx="494" cy="108" r="3"/><circle cx="494" cy="170" r="4"/><circle cx="494" cy="232" r="3"/>
+        <circle cx="616" cy="114" r="3"/><circle cx="616" cy="170" r="4"/><circle cx="616" cy="226" r="3"/>
+        <circle cx="738" cy="118" r="3"/><circle cx="738" cy="170" r="4"/><circle cx="738" cy="222" r="3"/>
+        <circle cx="846" cy="170" r="4"/>
+      </g>
+      <circle cx="376" cy="170" r="4.5" fill="#f5efe2"/>
+      <text x="376" y="191" class="tree-sub" fill="#8c857b" text-anchor="middle">ROOT</text>
+      <g opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.03438;0.05000;0.14062;0.96250;1.00000" values="0;0;0.95;0.38;0;0"/>
+  <path d="M 376 170 C 435.0 170, 435.0 108, 494 108" fill="none" stroke="#4a433b" stroke-width="1.3" stroke-dasharray="3 3"/>
+  <circle cx="494" cy="108" r="3.5" fill="#26211c" stroke="#60574d" stroke-width="1.1"/>
+  <text x="494" y="97" class="tree-sub" fill="#8c857b" text-anchor="middle">Re8+ <tspan fill="#6e675e">+0.4</tspan></text>
+</g>
+      <g opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.03438;0.05000;0.14062;0.96250;1.00000" values="0;0;0.95;0.38;0;0"/>
+  <path d="M 376 170 C 435.0 170, 435.0 232, 494 232" fill="none" stroke="#4a433b" stroke-width="1.3" stroke-dasharray="3 3"/>
+  <circle cx="494" cy="232" r="3.5" fill="#26211c" stroke="#60574d" stroke-width="1.1"/>
+  <text x="494" y="251" class="tree-sub" fill="#8c857b" text-anchor="middle">Qd5 <tspan fill="#6e675e">-0.8</tspan></text>
+</g>
+      <path d="M 376 170 C 435.0 170, 435.0 170, 494 170" fill="none" stroke="#eab308" stroke-width="2.2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100">
+  <animate attributeName="stroke-dashoffset" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.04688;0.11250;0.93437;0.97625;1.00000" values="100;100;0;0;100;100"/>
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.04688;0.93437;0.96250;1.00000" values="1;1;1;0;0"/>
+</path>
+      <g opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.10938;0.11875;0.93437;0.96250;1.00000" values="0;0;1;1;0;0"/>
+  <circle cx="494" cy="170" r="5.5" fill="#141210" stroke="#eab308" stroke-width="2"/>
+  <circle cx="494" cy="170" r="2.2" fill="#eab308"/>
+  <text x="494" y="158" class="tree-pv" fill="#f5efe2" text-anchor="middle">Nxf7+</text>
+</g>
+      <g opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.25625;0.27187;0.36562;0.96250;1.00000" values="0;0;0.95;0.38;0;0"/>
+  <path d="M 494 170 C 555.0 170, 555.0 114, 616 114" fill="none" stroke="#4a433b" stroke-width="1.3" stroke-dasharray="3 3"/>
+  <circle cx="616" cy="114" r="3.5" fill="#26211c" stroke="#60574d" stroke-width="1.1"/>
+  <text x="616" y="103" class="tree-sub" fill="#8c857b" text-anchor="middle">Kxf7? <tspan fill="#6e675e">M1</tspan></text>
+</g>
+      <g opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.25625;0.27187;0.36562;0.96250;1.00000" values="0;0;0.95;0.38;0;0"/>
+  <path d="M 494 170 C 555.0 170, 555.0 226, 616 226" fill="none" stroke="#4a433b" stroke-width="1.3" stroke-dasharray="3 3"/>
+  <circle cx="616" cy="226" r="3.5" fill="#26211c" stroke="#60574d" stroke-width="1.1"/>
+  <text x="616" y="245" class="tree-sub" fill="#8c857b" text-anchor="middle">Kf8 <tspan fill="#6e675e">+3.1</tspan></text>
+</g>
+      <path d="M 494 170 C 555.0 170, 555.0 170, 616 170" fill="none" stroke="#eab308" stroke-width="2.2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100">
+  <animate attributeName="stroke-dashoffset" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.26875;0.33750;0.93437;0.97625;1.00000" values="100;100;0;0;100;100"/>
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.26875;0.93437;0.96250;1.00000" values="1;1;1;0;0"/>
+</path>
+      <g opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.33438;0.34375;0.93437;0.96250;1.00000" values="0;0;1;1;0;0"/>
+  <circle cx="616" cy="170" r="5.5" fill="#141210" stroke="#eab308" stroke-width="2"/>
+  <circle cx="616" cy="170" r="2.2" fill="#eab308"/>
+  <text x="616" y="158" class="tree-pv" fill="#f5efe2" text-anchor="middle">Nh6++</text>
+</g>
+      <g opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.48750;0.50313;0.60313;0.96250;1.00000" values="0;0;0.95;0.38;0;0"/>
+  <path d="M 616 170 C 677.0 170, 677.0 118, 738 118" fill="none" stroke="#4a433b" stroke-width="1.3" stroke-dasharray="3 3"/>
+  <circle cx="738" cy="118" r="3.5" fill="#26211c" stroke="#60574d" stroke-width="1.1"/>
+  <text x="738" y="107" class="tree-sub" fill="#8c857b" text-anchor="middle">Nf7+ <tspan fill="#6e675e">+1.9</tspan></text>
+</g>
+      <g opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.48750;0.50313;0.60313;0.96250;1.00000" values="0;0;0.95;0.38;0;0"/>
+  <path d="M 616 170 C 677.0 170, 677.0 222, 738 222" fill="none" stroke="#4a433b" stroke-width="1.3" stroke-dasharray="3 3"/>
+  <circle cx="738" cy="222" r="3.5" fill="#26211c" stroke="#60574d" stroke-width="1.1"/>
+  <text x="738" y="241" class="tree-sub" fill="#8c857b" text-anchor="middle">Qe6 <tspan fill="#6e675e">+0.6</tspan></text>
+</g>
+      <path d="M 616 170 C 677.0 170, 677.0 170, 738 170" fill="none" stroke="#eab308" stroke-width="2.2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100">
+  <animate attributeName="stroke-dashoffset" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.50000;0.57500;0.93437;0.97625;1.00000" values="100;100;0;0;100;100"/>
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.50000;0.93437;0.96250;1.00000" values="1;1;1;0;0"/>
+</path>
+      <g opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.57187;0.58125;0.93437;0.96250;1.00000" values="0;0;1;1;0;0"/>
+  <circle cx="738" cy="170" r="5.5" fill="#141210" stroke="#eab308" stroke-width="2"/>
+  <circle cx="738" cy="170" r="2.2" fill="#eab308"/>
+  <text x="738" y="158" class="tree-pv" fill="#f5efe2" text-anchor="middle">Qg8+!!</text>
+</g>
+      <path d="M 738 170 C 792.0 170, 792.0 170, 846 170" fill="none" stroke="#eab308" stroke-width="2.2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100">
+  <animate attributeName="stroke-dashoffset" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.71875;0.79688;0.93437;0.97625;1.00000" values="100;100;0;0;100;100"/>
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.71875;0.93437;0.96250;1.00000" values="1;1;1;0;0"/>
+</path>
+      <g opacity="0">
+  <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.00000;0.79375;0.80312;0.93437;0.96250;1.00000" values="0;0;1;1;0;0"/>
+  <circle cx="846" cy="170" r="5.5" fill="#141210" stroke="#dc2626" stroke-width="2"/>
+  <circle cx="846" cy="170" r="2.2" fill="#dc2626"/>
+  <text x="846" y="158" class="tree-pv" fill="#eab308" text-anchor="middle">Nf7#</text>
+</g>
+    </g>
+
+    <!-- ==================== REDUCED MOTION STATIC VIEW (3. Qg8+!!) ==================== -->
+    <g id="static-view">
+      <rect x="62" y="194" width="34" height="34" fill="#eab308" opacity="0.22"/>
+      <rect x="232" y="24" width="34" height="34" fill="#eab308" opacity="0.28"/>
+      <rect x="266" y="24" width="34" height="34" fill="#dc2626" opacity="0.36"/>
+      <use href="#K_w" x="232" y="262"/>
+      <use href="#R_w" x="164" y="262"/>
+      <use href="#P_w" x="198" y="228"/>
+      <use href="#P_w" x="232" y="228"/>
+      <use href="#P_w" x="266" y="228"/>
+      <use href="#Q_w" x="232" y="24"/>
+      <use href="#N_w" x="266" y="92"/>
+      <use href="#K_b" x="266" y="24"/>
+      <use href="#R_b" x="96" y="24"/>
+      <use href="#Q_b" x="130" y="160"/>
+      <use href="#P_b" x="28" y="58"/>
+      <use href="#P_b" x="62" y="58"/>
+      <use href="#P_b" x="232" y="58"/>
+      <use href="#P_b" x="266" y="58"/>
+      <g transform="translate(263, 27)">
+        <circle r="7.5" fill="#eab308" stroke="#141210" stroke-width="1.2"/>
+        <text x="0" y="3.2" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="9.5" font-weight="800" fill="#141210" text-anchor="middle">!!</text>
+      </g>
+      <rect x="314" y="35" width="12" height="261" rx="4" fill="#f5efe2"/>
+      <text x="352" y="48" class="eval-num" fill="#eab308">M1</text>
+      <g>
+        <rect x="526" y="28" width="78" height="24" rx="5" fill="#eab308" fill-opacity="0.14" stroke="#eab308" stroke-width="1.2"/>
+        <text x="565" y="44" class="chip-txt" fill="#f5efe2" text-anchor="middle">1. Nxf7+</text>
+        <rect x="612" y="28" width="82" height="24" rx="5" fill="#eab308" fill-opacity="0.14" stroke="#eab308" stroke-width="1.2"/>
+        <text x="653" y="44" class="chip-txt" fill="#f5efe2" text-anchor="middle">2. Nh6++</text>
+        <rect x="702" y="28" width="88" height="24" rx="5" fill="#eab308" fill-opacity="0.18" stroke="#eab308" stroke-width="1.4"/>
+        <text x="746" y="44" class="chip-txt" fill="#eab308" text-anchor="middle">3. Qg8+!!</text>
+        <rect x="798" y="28" width="74" height="24" rx="5" fill="#1e1a16" stroke="#302a24" stroke-width="1"/>
+        <text x="835" y="44" class="chip-txt" fill="#8c857b" text-anchor="middle">4. Nf7#</text>
+      </g>
+      <line x1="376" y1="170" x2="846" y2="170" stroke="#eab308" stroke-width="2.2"/>
+      <circle cx="376" cy="170" r="4.5" fill="#f5efe2"/>
+      <text x="376" y="191" class="tree-sub" fill="#8c857b" text-anchor="middle">ROOT</text>
+      <circle cx="494" cy="170" r="5.5" fill="#141210" stroke="#eab308" stroke-width="2"/><text x="494" y="158" class="tree-pv" fill="#f5efe2" text-anchor="middle">Nxf7+</text>
+      <circle cx="616" cy="170" r="5.5" fill="#141210" stroke="#eab308" stroke-width="2"/><text x="616" y="158" class="tree-pv" fill="#f5efe2" text-anchor="middle">Nh6++</text>
+      <circle cx="738" cy="170" r="5.5" fill="#141210" stroke="#eab308" stroke-width="2"/><text x="738" y="158" class="tree-pv" fill="#f5efe2" text-anchor="middle">Qg8+!!</text>
+      <circle cx="846" cy="170" r="5.5" fill="#141210" stroke="#dc2626" stroke-width="2"/><text x="846" y="158" class="tree-pv" fill="#eab308" text-anchor="middle">Nf7#</text>
+    </g>
+  </g>
+</svg>
